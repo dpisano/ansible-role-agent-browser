@@ -1,0 +1,55 @@
+---
+# Earlier versions of the role installed BrowserOS and Browserless. Take them
+# off a VM that still has them. The Browserless container goes when compose
+# runs with --remove-orphans (or below, when Steel is off too).
+- name: Remove the retired user services
+  ansible.builtin.file:
+    path: "{{ agent_browser_unit_dir }}/{{ item }}"
+    state: absent
+  loop: "{{ agent_browser_retired_units }}"
+  notify: Restart the desktop session
+
+- name: Remove BrowserOS's MCP forwarder and the Browserless token
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/local/bin/browseros-mcp-forward
+    - "{{ agent_browser_docker_dir }}/.env"
+
+- name: Uninstall BrowserOS
+  ansible.builtin.apt:
+    name: browseros
+    state: absent
+    purge: true
+
+- name: Uninstall the Browserless MCP server
+  community.general.npm:
+    name: "@browserless.io/mcp"
+    global: true
+    state: absent
+
+- name: Close the retired MCP ports
+  community.general.ufw:
+    rule: allow
+    interface: tailscale0
+    direction: in
+    port: "{{ item }}"
+    proto: tcp
+    delete: true
+  loop: "{{ agent_browser_retired_ports }}"
+
+- name: Look for the containers service
+  ansible.builtin.stat:
+    path: /etc/systemd/system/agent-browser-containers.service
+  register: agent_browser_containers_unit
+  when: not agent_browser_steel_enabled | bool
+
+- name: Stop the containers when Steel is off too
+  ansible.builtin.systemd:
+    name: agent-browser-containers.service
+    state: stopped
+    enabled: false
+  when:
+    - not agent_browser_steel_enabled | bool
+    - agent_browser_containers_unit.stat.exists

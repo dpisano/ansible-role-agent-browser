@@ -1,0 +1,22 @@
+# Managed by Ansible (agent-browser role).
+[Unit]
+Description=Firecrawl Local: the Firecrawl v2 API (scrape, crawl, map) on 127.0.0.1:{{ agent_browser_firecrawl_port }}
+PartOf=agent-browser.target
+
+[Service]
+# Renders JavaScript pages in a headless Brave with a throwaway profile. Jobs
+# live in memory; FIRECRAWL_LOCAL_HOME only holds its install ID.
+Environment=FIRECRAWL_CHROME_PATH={{ agent_browser_firecrawl_chrome_path }}
+Environment=FIRECRAWL_CLOUD={{ agent_browser_firecrawl_cloud }}
+Environment=FIRECRAWL_LOCAL_HOME={{ agent_browser_config_dir }}/firecrawl-local
+{% if agent_browser_firecrawl_allow_private | bool %}
+Environment=FIRECRAWL_LOCAL_ALLOW_PRIVATE=true
+{% endif %}
+ExecStart=/usr/local/bin/firecrawl-local serve \
+  --host 127.0.0.1 \
+  --port {{ agent_browser_firecrawl_port }}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=agent-browser.target

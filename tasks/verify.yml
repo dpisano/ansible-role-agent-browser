@@ -1,29 +1,6 @@
 ---
 # Checks that the session came up and every service answers, then reports what
 # WebGL renderer Brave gets.
-# BrowserOS picks the port of its MCP server itself (config.json can still hold
-# the previous run's), so ask which port its server is listening on right now.
-- name: Find the port of BrowserOS's MCP server
-  ansible.builtin.shell: >-
-    set -o pipefail;
-    ss -Hltnp | awk '/browseros_serve/ {n = split($4, a, ":"); print a[n]; exit}'
-  args:
-    executable: /bin/bash
-  register: agent_browser_browseros_listen
-  until: agent_browser_browseros_listen.stdout | length > 0
-  retries: 60
-  delay: 3
-  changed_when: false
-  failed_when: false
-  when: agent_browser_browseros_enabled | bool
-
-- name: Use that port for the check
-  ansible.builtin.set_fact:
-    agent_browser_browseros_server_port: "{{ agent_browser_browseros_listen.stdout }}"
-  when:
-    - agent_browser_browseros_enabled | bool
-    - agent_browser_browseros_listen.stdout | default('') | length > 0
-
 - name: Wait for each service to listen
   ansible.builtin.wait_for:
     host: 127.0.0.1
@@ -97,16 +74,12 @@
       Playwright MCP (Brave): claude mcp add --transport http brave http://{{ agent_browser_host }}:{{ agent_browser_playwright_mcp_port }}/mcp |
       chrome-devtools-mcp (Brave): claude mcp add brave-devtools -- ssh {{ agent_browser_user }}@{{ agent_browser_host }}
       chrome-devtools-mcp --browser-url=http://127.0.0.1:{{ agent_browser_brave_cdp_port }}
-      {%- if agent_browser_browseros_enabled | bool %} |
-      BrowserOS: claude mcp add --transport http browseros http://{{ agent_browser_host }}:{{ agent_browser_browseros_mcp_public_port }}/mcp
-      {%- endif %}
       {%- if agent_browser_camoufox_enabled | bool %} |
       Camoufox: claude mcp add --transport http camoufox http://{{ agent_browser_host }}:{{ agent_browser_camofox_mcp_port }}/mcp
       --header "Authorization: Bearer <AGENT_BROWSER_CAMOFOX_MCP_API_KEY>"
       {%- endif %}
-      {%- if agent_browser_browserless_enabled | bool %} |
-      Browserless: claude mcp add --transport http browserless http://{{ agent_browser_host }}:{{ agent_browser_browserless_mcp_port }}/mcp
-      --header "Authorization: Bearer <AGENT_BROWSER_BROWSERLESS_TOKEN>"
+      {%- if agent_browser_firecrawl_enabled | bool %} |
+      Firecrawl: claude mcp add --transport http firecrawl http://{{ agent_browser_host }}:{{ agent_browser_firecrawl_mcp_port }}/mcp
       {%- endif %}
       {%- if agent_browser_steel_enabled | bool %} |
       Steel: claude mcp add --transport http steel http://{{ agent_browser_host }}:{{ agent_browser_steel_mcp_port }}/mcp

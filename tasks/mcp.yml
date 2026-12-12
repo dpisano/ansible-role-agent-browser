@@ -19,14 +19,14 @@
     label: "{{ item.name }}@{{ item.version }}"
   notify: Restart the desktop session
 
-# Browserless MCP talks to the Browserless container; Steel's MCP server is
-# stdio only, so supergateway serves it over HTTP.
-- name: Install the Browserless MCP server
+# firecrawl-mcp talks to Firecrawl Local; Steel's MCP server is stdio only, so
+# supergateway serves it over HTTP.
+- name: Install the Firecrawl MCP server
   community.general.npm:
-    name: "@browserless.io/mcp"
-    version: "{{ agent_browser_browserless_mcp_version }}"
+    name: firecrawl-mcp
+    version: "{{ agent_browser_firecrawl_mcp_version }}"
     global: true
-  when: agent_browser_browserless_enabled | bool
+  when: agent_browser_firecrawl_enabled | bool
   notify: Restart the desktop session
 
 - name: Install supergateway

@@ -1,0 +1,21 @@
+# Managed by Ansible (agent-browser role).
+[Unit]
+Description=Firecrawl MCP, pointed at Firecrawl Local (HTTP on port {{ agent_browser_firecrawl_mcp_port }})
+PartOf=agent-browser.target
+After=firecrawl-local.service
+
+[Service]
+# Firecrawl Local needs no API key. Listens on every interface; the firewall
+# only lets Tailscale in. FIRECRAWL_MCP_ALLOWED_HOSTS (the env file) lists the
+# Host headers it accepts besides localhost.
+Environment=HTTP_STREAMABLE_SERVER=true
+Environment=HOST=0.0.0.0
+Environment=PORT={{ agent_browser_firecrawl_mcp_port }}
+Environment=FIRECRAWL_API_URL=http://127.0.0.1:{{ agent_browser_firecrawl_port }}
+EnvironmentFile={{ agent_browser_config_dir }}/firecrawl-mcp.env
+ExecStart=/usr/local/bin/firecrawl-mcp
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=agent-browser.target
