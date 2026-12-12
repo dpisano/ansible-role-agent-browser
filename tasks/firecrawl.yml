@@ -1,0 +1,61 @@
+---
+# Firecrawl Local has no prebuilt binaries: it is built from crates.io with
+# Ubuntu's own Rust. firecrawl-mcp (installed with the other MCP servers) talks
+# to it on localhost.
+- name: Install Rust
+  ansible.builtin.apt:
+    name: [cargo, rustc, pkg-config]
+    state: present
+
+- name: Read the installed Firecrawl Local version
+  ansible.builtin.command: /usr/local/bin/firecrawl-local --version
+  register: agent_browser_firecrawl_installed
+  changed_when: false
+  failed_when: false
+
+# A few minutes the first time and on each version bump.
+- name: Build Firecrawl Local {{ agent_browser_firecrawl_local_version }}
+  ansible.builtin.command: >-
+    cargo install --locked --force firecrawl-local
+    --version {{ agent_browser_firecrawl_local_version }} --root /usr/local
+  environment:
+    CARGO_HOME: /var/cache/agent-browser-cargo
+    CARGO_TARGET_DIR: /var/cache/agent-browser-cargo/target
+  changed_when: true
+  when: >-
+    agent_browser_firecrawl_installed.rc != 0
+    or agent_browser_firecrawl_local_version not in agent_browser_firecrawl_installed.stdout
+  notify: Restart the desktop session
+
+# firecrawl-mcp turns away requests whose Host header it does not know, so
+# list every name clients may use for the VM.
+- name: Read the VM's Tailscale names
+  ansible.builtin.command: tailscale status --json
+  register: agent_browser_firecrawl_ts
+  changed_when: false
+  failed_when: false
+
+- name: Work out the host names firecrawl-mcp answers
+  vars:
+    agent_browser_ts_self: >-
+      {{ (agent_browser_firecrawl_ts.stdout | from_json).Self | default({})
+         if agent_browser_firecrawl_ts.rc == 0 and (agent_browser_firecrawl_ts.stdout | from_json).BackendState | default('') == 'Running'
+         else {} }}
+    agent_browser_ts_ips: "{{ agent_browser_ts_self.TailscaleIPs | default([]) }}"
+    agent_browser_ts_fqdn: "{{ agent_browser_ts_self.DNSName | default('') | regex_replace('\\.$', '') }}"
+  ansible.builtin.set_fact:
+    agent_browser_firecrawl_hosts: >-
+      {{ ([agent_browser_vm_name, agent_browser_vm_ip | default(''), agent_browser_ts_fqdn, agent_browser_ts_fqdn.split('.') | first]
+          + (agent_browser_ts_ips | reject('search', ':') | list)
+          + (agent_browser_ts_ips | select('search', ':') | map('regex_replace', '^', '[') | map('regex_replace', '$', ']') | list)
+          + agent_browser_firecrawl_mcp_allowed_hosts)
+         | select | unique | list }}
+
+- name: Write firecrawl-mcp's environment
+  ansible.builtin.template:
+    src: firecrawl-mcp.env.j2
+    dest: "{{ agent_browser_config_dir }}/firecrawl-mcp.env"
+    owner: "{{ agent_browser_user }}"
+    group: "{{ agent_browser_user }}"
+    mode: "0600"
+  notify: Restart the desktop session

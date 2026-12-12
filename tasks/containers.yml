@@ -1,6 +1,6 @@
 ---
-# Browserless and Steel run as containers from one compose project, started at
-# boot by a system unit. Docker itself comes from another role.
+# Steel runs as a container from a compose project, started at boot by a
+# system unit. Docker itself comes from another role.
 - name: Check that Docker and the compose plugin are installed
   ansible.builtin.command: docker compose version
   register: agent_browser_docker_compose
@@ -11,10 +11,9 @@
   ansible.builtin.assert:
     that: agent_browser_docker_compose.rc == 0
     fail_msg: >-
-      Browserless and Steel run as containers, and `docker compose` does not work on the VM.
+      Steel runs as a container, and `docker compose` does not work on the VM.
       This role does not install Docker: run a Docker role before it (Docker Engine with the
-      compose plugin, running), or set agent_browser_browserless_enabled and
-      agent_browser_steel_enabled to false.
+      compose plugin, running), or set agent_browser_steel_enabled to false.
     quiet: true
 
 - name: Create the compose directory
@@ -32,17 +31,6 @@
     owner: root
     group: root
     mode: "0644"
-  notify: Restart the containers
-
-# The Browserless token; compose reads it from .env next to the compose file.
-- name: Write the compose environment
-  ansible.builtin.template:
-    src: containers.env.j2
-    dest: "{{ agent_browser_docker_dir }}/.env"
-    owner: root
-    group: root
-    mode: "0600"
-  no_log: true
   notify: Restart the containers
 
 - name: Write the containers service
