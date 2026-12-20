@@ -10,7 +10,7 @@ agent_browser_phase: build
 agent_browser_vm_name: agent-browser
 agent_browser_vmid: 9130
 agent_browser_cores: 6
-agent_browser_memory: 16384   # MiB; three browsers share it
+agent_browser_memory: 16384   # MiB; the browsers share it
 agent_browser_disk: 80        # GiB
 agent_browser_storage: local-lvm
 agent_browser_bridge: vmbr0
@@ -87,20 +87,6 @@ agent_browser_camofox_mcp_version: 1.15.0
 # interfaces, which the firewall limits to Tailscale.
 agent_browser_playwright_mcp_port: 8931
 
-# --- BrowserOS ---------------------------------------------------------------
-agent_browser_browseros_enabled: true
-agent_browser_browseros_version: 0.51.0
-agent_browser_browseros_url: >-
-  https://github.com/browseros-ai/BrowserOS/releases/download/v{{ agent_browser_browseros_version
-  }}/BrowserOS_v{{ agent_browser_browseros_version }}_amd64.deb
-# BrowserOS's MCP server starts at this port but takes the next one up when it
-# is busy, and records the one it got in its config.json. The forwarder and the
-# check read it from there; this is only the fallback.
-# socat forwards agent_browser_browseros_mcp_public_port to it.
-agent_browser_browseros_mcp_port: 9200
-agent_browser_browseros_mcp_public_port: 9240
-agent_browser_browseros_profile_dir: "/home/{{ agent_browser_user }}/.config/browseros-agent"
-
 # --- Camoufox (through camofox-browser + camofox-mcp) ------------------------
 agent_browser_camoufox_enabled: true
 # camofox-browser's REST API (localhost only) and camofox-mcp's HTTP port.
@@ -113,27 +99,34 @@ agent_browser_camofox_mcp_api_key: ""
 # VM's network stack and fonts.
 agent_browser_camoufox_os: linux
 
-# --- Browserless and Steel (Docker containers + MCP servers) ------------------
-# Both run as containers on the VM (compose project in
-# agent_browser_docker_dir, started by agent-browser-containers.service) and
-# listen on localhost only. Each has an MCP server on the VM that Claude Code
-# reaches over Tailscale.
-#
-# Browserless: a headless Chromium behind the Browserless API, token protected.
-agent_browser_browserless_enabled: true
-# The token the container requires. MCP clients send the same value as a bearer
-# token to browserless-mcp. Required when Browserless is enabled.
-agent_browser_browserless_token: ""
-agent_browser_browserless_image: ghcr.io/browserless/chromium
-agent_browser_browserless_image_tag: v2.58.3
-agent_browser_browserless_port: 3030          # localhost; the container's own 3000
-agent_browser_browserless_mcp_port: 9390      # browserless-mcp, over Tailscale
-agent_browser_browserless_concurrent: 10
-agent_browser_browserless_queued: 20
-agent_browser_browserless_timeout_ms: 60000   # per session
-agent_browser_browserless_cpus: "2"
-agent_browser_browserless_memory: 4G
+# --- Firecrawl Local (firecrawl-local + firecrawl-mcp) -----------------------
+# Firecrawl Local scrapes, crawls and maps sites into markdown, answering the
+# Firecrawl v2 API on localhost. It renders JavaScript pages in a headless
+# Brave with a throwaway profile (never the agent profile above). firecrawl-mcp,
+# pointed at it, is the way in over Tailscale. Neither has authentication.
+agent_browser_firecrawl_enabled: true
+# Built from crates.io with Ubuntu's Rust (no prebuilt binaries are published).
+agent_browser_firecrawl_local_version: 0.1.1
+agent_browser_firecrawl_mcp_version: 3.43.1
+agent_browser_firecrawl_port: 3002            # firecrawl-local, localhost
+agent_browser_firecrawl_mcp_port: 9392        # firecrawl-mcp, over Tailscale
+agent_browser_firecrawl_chrome_path: /usr/bin/brave-browser
+# Firecrawl Cloud: off keeps every request on the VM (search and the Alexandria
+# tools then answer that the cloud is off). auto sends pages Local cannot fetch,
+# and searches, to Firecrawl Cloud; search sends only searches.
+agent_browser_firecrawl_cloud: "off"
+# Let the API scrape localhost and private-network addresses (the LAN).
+agent_browser_firecrawl_allow_private: false
+# firecrawl-mcp only answers requests whose Host header it knows. The role
+# allows localhost, the VM's name, its LAN address and its Tailscale name and
+# addresses (when Tailscale is up); add any other name clients use here.
+agent_browser_firecrawl_mcp_allowed_hosts: []
 
+# --- Steel (Docker container + MCP server) -----------------------------------
+# Runs as a container on the VM (compose project in agent_browser_docker_dir,
+# started by agent-browser-containers.service), listening on localhost only.
+# Its MCP server on the VM is what Claude Code reaches over Tailscale.
+#
 # Steel: a browser API with sessions and a CDP endpoint. Self-hosted Steel has
 # no authentication and runs one session at a time. Steel only publishes
 # `latest`; the digests pin it. Bump them on purpose.
@@ -153,7 +146,6 @@ agent_browser_steel_ui_enabled: false
 agent_browser_steel_ui_port: 5173
 
 agent_browser_docker_dir: /opt/agent-browser
-agent_browser_browserless_mcp_version: 1.44.0
 # steel-mcp is not on npm: it is installed from this tag of its GitHub repo.
 agent_browser_steel_mcp_version: 2.0.1
 # Wraps steel-mcp (stdio only) as streamable HTTP.
@@ -182,45 +174,46 @@ agent_browser_units_base:
   - playwright-mcp.service
   - x11vnc.service
   - novnc.service
-agent_browser_units_browseros:
-  - browseros.service
-  - browseros-mcp-proxy.service
 agent_browser_units_camoufox:
   - camofox-browser.service
   - camofox-mcp.service
-agent_browser_units_browserless:
-  - browserless-mcp.service
+agent_browser_units_firecrawl:
+  - firecrawl-local.service
+  - firecrawl-mcp.service
 agent_browser_units_steel:
   - steel-mcp.service
 agent_browser_units_all_known: >-
-  {{ agent_browser_units_base + agent_browser_units_browseros + agent_browser_units_camoufox
-     + agent_browser_units_browserless + agent_browser_units_steel }}
+  {{ agent_browser_units_base + agent_browser_units_camoufox
+     + agent_browser_units_firecrawl + agent_browser_units_steel }}
 agent_browser_units_all: >-
   {{ agent_browser_units_base
-     + (agent_browser_units_browseros if agent_browser_browseros_enabled | bool else [])
      + (agent_browser_units_camoufox if agent_browser_camoufox_enabled | bool else [])
-     + (agent_browser_units_browserless if agent_browser_browserless_enabled | bool else [])
+     + (agent_browser_units_firecrawl if agent_browser_firecrawl_enabled | bool else [])
      + (agent_browser_units_steel if agent_browser_steel_enabled | bool else []) }}
 agent_browser_tailscale_ports: >-
   {{ ['22', agent_browser_novnc_port | string, agent_browser_playwright_mcp_port | string]
-     + ([agent_browser_browseros_mcp_public_port | string] if agent_browser_browseros_enabled | bool else [])
      + ([agent_browser_camofox_mcp_port | string] if agent_browser_camoufox_enabled | bool else [])
-     + ([agent_browser_browserless_mcp_port | string] if agent_browser_browserless_enabled | bool else [])
+     + ([agent_browser_firecrawl_mcp_port | string] if agent_browser_firecrawl_enabled | bool else [])
      + ([agent_browser_steel_mcp_port | string] if agent_browser_steel_enabled | bool else []) }}
 agent_browser_checks: >-
   {{ [{'name': 'Brave (CDP)', 'port': agent_browser_brave_cdp_port},
       {'name': 'Playwright MCP', 'port': agent_browser_playwright_mcp_port},
       {'name': 'x11vnc', 'port': 5900},
       {'name': 'noVNC', 'port': agent_browser_novnc_port}]
-     + ([{'name': 'BrowserOS MCP', 'port': agent_browser_browseros_server_port | default(agent_browser_browseros_mcp_port)},
-         {'name': 'BrowserOS MCP forward', 'port': agent_browser_browseros_mcp_public_port}]
-        if agent_browser_browseros_enabled | bool else [])
      + ([{'name': 'camofox-browser', 'port': agent_browser_camofox_port},
          {'name': 'camofox-mcp', 'port': agent_browser_camofox_mcp_port}]
         if agent_browser_camoufox_enabled | bool else [])
-     + ([{'name': 'Browserless', 'port': agent_browser_browserless_port},
-         {'name': 'browserless-mcp', 'port': agent_browser_browserless_mcp_port}]
-        if agent_browser_browserless_enabled | bool else [])
+     + ([{'name': 'firecrawl-local', 'port': agent_browser_firecrawl_port},
+         {'name': 'firecrawl-mcp', 'port': agent_browser_firecrawl_mcp_port}]
+        if agent_browser_firecrawl_enabled | bool else [])
      + ([{'name': 'Steel', 'port': agent_browser_steel_port},
          {'name': 'steel-mcp', 'port': agent_browser_steel_mcp_port}]
         if agent_browser_steel_enabled | bool else []) }}
+
+# What earlier versions of the role installed and this one removes: BrowserOS
+# and Browserless.
+agent_browser_retired_units:
+  - browseros.service
+  - browseros-mcp-proxy.service
+  - browserless-mcp.service
+agent_browser_retired_ports: ["9240", "9390"]

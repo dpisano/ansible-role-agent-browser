@@ -10,7 +10,6 @@
       - curl
       - jq
       - unzip
-      - socat
       - build-essential   # compiles better-sqlite3 for camofox-browser when no prebuilt binary fits
       - python3
       - ufw

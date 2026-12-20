@@ -7,7 +7,7 @@
     name: lightdm
     state: restarted
 
-# docker compose down, then up with the new compose file or token.
+# docker compose down, then up with the new compose file.
 - name: Restart the containers
   ansible.builtin.systemd:
     name: agent-browser-containers.service
