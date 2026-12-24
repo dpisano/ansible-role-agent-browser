@@ -4,7 +4,7 @@ Description=camofox-browser: Camoufox, headed on the desktop, behind a REST API 
 PartOf=agent-browser.target
 
 [Service]
-{% if agent_browser_gpu_mapping | length > 0 %}
+{% if agent_browser_gpu | bool %}
 Environment=DRI_PRIME=1
 {% endif %}
 Environment=CAMOFOX_HOST=127.0.0.1

@@ -45,7 +45,7 @@
     agent_browser_ts_fqdn: "{{ agent_browser_ts_self.DNSName | default('') | regex_replace('\\.$', '') }}"
   ansible.builtin.set_fact:
     agent_browser_firecrawl_hosts: >-
-      {{ ([agent_browser_vm_name, agent_browser_vm_ip | default(''), agent_browser_ts_fqdn, agent_browser_ts_fqdn.split('.') | first]
+      {{ ([ansible_facts.hostname, ansible_facts.default_ipv4.address | default(''), agent_browser_ts_fqdn, agent_browser_ts_fqdn.split('.') | first]
           + (agent_browser_ts_ips | reject('search', ':') | list)
           + (agent_browser_ts_ips | select('search', ':') | map('regex_replace', '^', '[') | map('regex_replace', '$', ']') | list)
           + agent_browser_firecrawl_mcp_allowed_hosts)
