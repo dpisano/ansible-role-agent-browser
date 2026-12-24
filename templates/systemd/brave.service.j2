@@ -4,7 +4,7 @@ Description=Brave, with DevTools (CDP) on localhost:{{ agent_browser_brave_cdp_p
 PartOf=agent-browser.target
 
 [Service]
-{% if agent_browser_gpu_mapping | length > 0 %}
+{% if agent_browser_gpu | bool %}
 Environment=DRI_PRIME=1
 {% endif %}
 # A dedicated profile directory: Chromium refuses the DevTools port on the

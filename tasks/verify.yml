@@ -45,12 +45,12 @@
 - name: Fail if Brave renders on the CPU although there is a GPU
   ansible.builtin.fail:
     msg: >-
-      {{ agent_browser_gpu_mapping }} is passed to the VM, but Brave's WebGL renderer is
+      A GPU is passed to the VM (agent_browser_gpu), but Brave's WebGL renderer is
       "{{ agent_browser_webgl.stdout }}", a software one. Check the VF is there
       (`ls /dev/dri`, `lspci -k` shows the xe driver), and that
       `DRI_PRIME=1 glxinfo -B` as {{ agent_browser_user }} on the desktop shows the Intel GPU.
   when:
-    - agent_browser_gpu_mapping | length > 0
+    - agent_browser_gpu | bool
     - agent_browser_webgl.stdout is search('(?i)llvmpipe|swiftshader|software')
 
 - name: Read the VM's Tailscale name
@@ -69,7 +69,7 @@
   ansible.builtin.debug:
     msg: >-
       {{ '' if agent_browser_ts_name | length > 0 else
-         'Not on the tailnet yet: run `sudo tailscale up` on the VM (LAN address ' ~ agent_browser_vm_ip ~ '), then use its Tailscale name below. ' }}
+         'Not on the tailnet yet: run `sudo tailscale up` on the VM (' ~ ansible_facts.default_ipv4.address ~ '), then use its Tailscale name below. ' }}
       noVNC: http://{{ agent_browser_host }}:{{ agent_browser_novnc_port }}/vnc.html |
       Playwright MCP (Brave): claude mcp add --transport http brave http://{{ agent_browser_host }}:{{ agent_browser_playwright_mcp_port }}/mcp |
       chrome-devtools-mcp (Brave): claude mcp add brave-devtools -- ssh {{ agent_browser_user }}@{{ agent_browser_host }}

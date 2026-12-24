@@ -1,56 +1,12 @@
 ---
-# Which phase to run. The playbook runs them as separate plays:
-#   build      on the Proxmox node: create (or start) the VM and add it to the
-#              in-memory group agent_browser_build
-#   provision  inside the VM, over SSH through the node: desktop, browsers, MCP
-#              servers, remote access, firewall
-agent_browser_phase: build
-
 # --- The VM ------------------------------------------------------------------
-agent_browser_vm_name: agent-browser
-agent_browser_vmid: 9130
-agent_browser_cores: 6
-agent_browser_memory: 16384   # MiB; the browsers share it
-agent_browser_disk: 80        # GiB
-agent_browser_storage: local-lvm
-agent_browser_bridge: vmbr0
-agent_browser_vlan: ""
-# Static address (CIDR, e.g. 10.1.3.50/24) and gateway. Left empty, the VM takes
-# DHCP: give it a reservation by MAC so noVNC and the MCP URLs stay put (the
-# Tailscale name stays put either way).
-agent_browser_ip: ""
-agent_browser_gateway: ""
-agent_browser_dns: ""
+# Whether a GPU is passed through to the VM (e.g. an SR-IOV VF of the Arc B70).
+# The browsers then render WebGL on it instead of the software renderer
+# (llvmpipe), which bot checks flag, and the role fails if Brave does not.
+agent_browser_gpu: false
 
-# Proxmox PCI resource mapping of the GPU (an SR-IOV VF of the Arc B70) passed
-# to the VM. Browsers render WebGL on it instead of the software renderer
-# (llvmpipe), which bot checks flag. Empty: no GPU.
-agent_browser_gpu_mapping: ""
-
-# Destroy the VM at agent_browser_vmid first and build it again (the browser
-# profiles go with it).
-agent_browser_rebuild: false
-
-# Proxmox tag that marks the VM as built by this role; a VMID without it is
-# never touched.
-agent_browser_tag: agent-browser
-
-# Ubuntu 26.04 LTS: its kernel and Mesa have the xe driver's VF support.
-agent_browser_image_url: https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img
-agent_browser_image_file: ubuntu-2604-cloudimg-amd64.qcow2
-agent_browser_image_dir: /var/lib/vz/template/iso/cloud-init
-agent_browser_snippets_storage: local
-agent_browser_snippets_dir: /var/lib/vz/snippets
-# The image's default login, which Ansible connects as.
-agent_browser_image_user: ubuntu
-
-# Public key authorized for the image user; the controller must hold the
-# private half.
+# Public key authorized for the desktop user (chrome-devtools-mcp over SSH).
 agent_browser_ssh_public_key: "{{ users[0].ssh_key }}"
-
-# How long to wait for the guest agent to report an address.
-agent_browser_boot_retries: 60
-agent_browser_boot_delay: 5
 
 # --- The desktop -------------------------------------------------------------
 # The account the desktop logs in to automatically. The browsers, the MCP
@@ -152,17 +108,12 @@ agent_browser_steel_mcp_version: 2.0.1
 agent_browser_supergateway_version: 4.2.1
 
 # --- Firewall ----------------------------------------------------------------
-# Networks allowed to SSH in (besides Tailscale). The node the playbook jumps
-# through must be in one of them.
+# Networks allowed to SSH in (besides Tailscale). The machine Ansible
+# connects from (or its jump host) must be in one of them.
 agent_browser_ssh_allow_from:
   - 10.0.0.0/8
 
 # --- Internal ----------------------------------------------------------------
-# First IPv4 address in `qm guest cmd ... network-get-interfaces` that is
-# neither loopback nor Tailscale (100.64.0.0/10).
-agent_browser_ipv4_regex: >-
-  "ip-address" *: *"(?!127\.|100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.)([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)"
-
 # Where the role keeps the user's generated config (VNC password, MCP key).
 agent_browser_config_dir: "/home/{{ agent_browser_user }}/.config/agent-browser"
 agent_browser_unit_dir: "/home/{{ agent_browser_user }}/.config/systemd/user"
